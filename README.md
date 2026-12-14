@@ -6,7 +6,7 @@ Most intrusion detectors are trained once and slowly go stale: attackers change 
 
 X-STACK NIDS combines three gradient-boosting models (XGBoost, LightGBM, CatBoost) under a stacking meta-learner, explains every decision with SHAP, and watches those explanations over time. When the traffic, or the reasons behind the model's decisions, start to shift, it retrains before accuracy falls.
 
-📄 **Research paper:** [X-STACK NIDS — proposal, literature review & methodology](https://zeyadfouad.vercel.app/media/X-STACK_NIDS_Research.pdf)
+📄 **Research paper:** [X-STACK NIDS — proposal, literature review & methodology](https://zeyadfouad.dev/media/X-STACK_NIDS_Research.pdf)
 
 ## Status
 
@@ -51,4 +51,4 @@ python phase1_build_stream.py
 ## Author
 
 **Zeyad Fouad**, BSc Computer Science (AI), Asia Pacific University, Kuala Lumpur
-[Portfolio](https://zeyadfouad.vercel.app) · [LinkedIn](https://www.linkedin.com/in/zeyadfouad/) · Supervisor: Dr. Maria Selvi Puspa Dass
+[Portfolio](https://zeyadfouad.dev) · [LinkedIn](https://www.linkedin.com/in/zeyadfouad/) · Supervisor: Dr. Maria Selvi Puspa Dass
