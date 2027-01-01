@@ -67,6 +67,14 @@ _CSS = f"""
   .stButton button[kind="primary"] {{ background: {INK} !important; color: {SHEET} !important; }}
   .stButton button[kind="secondary"] {{ background: transparent !important; color: {INK} !important; }}
   .stTabs [role="tab"] {{ font-size: 1.05rem; }}
+  [data-testid="stSelectbox"] [role="group"] {{ border-radius: 0 !important;
+    background: transparent !important; border: 1.5px solid {INK} !important; }}
+  /* slider as a recorder pen: thin ink line, square marker, no repeated min/max labels */
+  [data-testid="stSlider"] div:has(> div > input) {{ border-radius: 0 !important;
+    width: 8px !important; height: 18px !important; box-shadow: none !important; }}
+  [data-testid="stSliderTickBarMin"], [data-testid="stSliderTickBarMax"],
+  [data-testid="stSliderTickBar"] {{ display: none !important; }}
+  [data-testid="stSliderThumbValue"] {{ font-variant-numeric: tabular-nums; color: {INK} !important; }}
 
   .cap {{ font-size: .98rem; color: #4E5E5A; margin: .2rem 0 -.2rem 0; }}
 
