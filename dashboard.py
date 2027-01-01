@@ -9,12 +9,15 @@ Replays the saved results of Phases 2-5 - nothing is retrained, so it starts ins
 
 Run (from ~/xstack-nids):
   pip install streamlit plotly
-  streamlit run dashboard.py --theme.base light --theme.primaryColor "#23303A" \
-      --theme.backgroundColor "#E6EBE9" --theme.secondaryBackgroundColor "#D9E0DD" \
-      --theme.textColor "#23303A"
-Then open http://localhost:8501   (add ?t=420 to the address to jump to batch 420)
+  streamlit run dashboard.py
+Then open http://localhost:8501
+  ?t=420    open at batch 420          ?story=1   start story mode straight away
+
+Reads data/processed/ when it exists (your machine), otherwise results/ (the small copy
+of the result files that is committed to GitHub for the public version).
 """
 import json
+import time
 from pathlib import Path
 
 import numpy as np
@@ -24,11 +27,14 @@ import streamlit as st
 from plotly.subplots import make_subplots
 
 DATA = Path("data/processed")
+if not (DATA / "phase4" / "batch_counts.csv").exists():
+    DATA = Path("results")  # public deployment: small copies of the result files
 DESK, SHEET = "#E6EBE9", "#F3F5F1"            # desk behind the paper, the chart paper itself
 GRID, GRID_MINOR = "#C9D6CF", "#DFE7E2"       # printed millimetre grid, faint green-grey
 INK, BLUE, RED, AMBER, PENCIL = "#23303A", "#1F5FAD", "#B8322A", "#B7800A", "#98A39F"
 FONT = "Barlow Semi Condensed, Barlow, Arial Narrow, sans-serif"
 ROLL = 10
+HOLD = 4.5   # seconds story mode pauses on each moment
 NICE = {"label-free vote": "Traffic changed. 2 of 3 label-free detectors agree",
         "delayed labels (PH)": "Error rate rose on the labels that just arrived",
         "F1 guard": "F1 fell below 0.6 on labelled traffic"}
@@ -74,6 +80,10 @@ _CSS = f"""
   .nb .drift {{ color: {RED}; }} .nb .adapt {{ color: {AMBER}; }}
   .nb .ok {{ color: {BLUE}; }} .nb .truth {{ font-style: italic; }}
   .quiet {{ color: #4E5E5A; }}
+  .slip {{ border-left: 4px solid {INK}; background: {SHEET}; padding: .55rem 1.1rem;
+           margin: .2rem 0 .5rem 0; min-height: 4.3rem; }}
+  .slip .k {{ color: #4E5E5A; font-size: .95rem; font-variant-numeric: tabular-nums; }}
+  .slip .c {{ font-size: 1.38rem; line-height: 1.3; max-width: 84ch; }}
 
   /* readout printed under the strip */
   .readout {{ display: flex; gap: 2.6rem; flex-wrap: wrap; font-variant-numeric: tabular-nums;
@@ -165,19 +175,37 @@ tab_replay, tab_strat, tab_fed = st.tabs(["Replay", "Strategies", "Federated lea
 # ------------------------------------------------------------------ replay
 with tab_replay:
     ss = st.session_state
-    ss.setdefault("cursor", min(int(st.query_params.get("t", 0)), n_b - 1))
+    qp = st.query_params
+    # open on the complete run, unless ?t= asks for a batch
+    ss.setdefault("cursor", min(int(qp["t"]), n_b - 1) if "t" in qp else n_b - 1)
     ss.setdefault("playing", False)
-    c1, c2, c3, c4 = st.columns([2.2, 2, 1, 1], vertical_alignment="bottom")
+    ss.setdefault("story", False)
+    ss.setdefault("stop_i", 0)
+    ss.setdefault("hold_until", 0.0)
+
+    def start_story():
+        ss.update(story=True, playing=True, cursor=0, stop_i=0, hold_until=0.0)
+
+    if qp.get("story") == "1" and not ss.get("story_auto"):
+        ss.story_auto = True
+        start_story()
+    c1, c2, c3, c4, c5 = st.columns([2.1, 1.8, 1, 1, 1], vertical_alignment="bottom")
     default = strategies.index("Incremental") if "Incremental" in strategies else 0
     strat = c1.selectbox("Repair strategy", strategies, index=default)
     speed = c2.slider("Chart speed (batches per step)", 1, 25, 6)
     if c3.button("Pause" if ss.playing else "Play", width="stretch", type="primary"):
-        ss.playing = not ss.playing
-        if ss.playing and ss.cursor >= n_b - 1:
+        if not ss.playing and (ss.cursor >= n_b - 1 or not ss.story):
+            ss.story = False
+        if not ss.playing and ss.cursor >= n_b - 1:
             ss.cursor = 0
+        ss.playing = not ss.playing
         st.rerun()
-    if c4.button("Rewind", width="stretch"):
-        ss.cursor, ss.playing = 0, False
+    if c4.button("Tell the story", width="stretch",
+                 help="Plays the run and stops at each key moment with a short explanation"):
+        start_story()
+        st.rerun()
+    if c5.button("Rewind", width="stretch"):
+        ss.update(cursor=0, playing=False, story=False, stop_i=0)
         st.rerun()
     if not ss.playing:
         ss.cursor = st.slider("Batch", 0, n_b - 1, ss.cursor, label_visibility="collapsed")
@@ -188,6 +216,81 @@ with tab_replay:
     lg = log[log["strategy"] == strat] if log is not None and len(log) else pd.DataFrame()
     alarms = lg[lg["event"] == "alarm"] if len(lg) else pd.DataFrame(columns=["batch"])
     adapts = lg[lg["event"] == "adapt"] if len(lg) else pd.DataFrame(columns=["batch"])
+
+    label_delay = (d["p4"] or {}).get("label_delay_batches", 5)
+    no_attack = np.isnan(f1_s)  # no attacks in the rolling window: nothing to score
+    gaps, j = [], ROLL - 1  # the first ROLL-1 batches are only the window filling up
+    while j < n_b:
+        if no_attack[j]:
+            k = j
+            while k + 1 < n_b and no_attack[k + 1]:
+                k += 1
+            if k - j + 1 >= 8:
+                gaps.append((j, k))
+            j = k + 1
+        else:
+            j += 1
+
+    def story_stops():
+        f = lambda v: "0.00" if np.isnan(v) else f"{v:.2f}"
+        stops = [(max(boundary - 60, 0),
+                  f"The model was trained on {home} traffic, and there it works: F1 "
+                  f"{pooled_f1(cs[cs['batch'] < boundary]):.3f}.")]
+        stops.append((boundary, f"Batch {boundary}. The traffic switches to {new}. The same "
+                      "model stops catching attacks."))
+        post_al = alarms[alarms["batch"] >= boundary]["batch"]
+        a1 = int(post_al.min()) if len(post_al) else None
+        if a1 is not None:
+            lag = "in the same batch" if a1 == boundary else f"{a1 - boundary} batches later"
+            stops.append((a1, f"Batch {a1}. Drift confirmed {lag}, by detectors that need no "
+                          "attack labels."))
+            if d["shap"] is not None and len(d["shap"]):
+                top = d["shap"].iloc[0]
+                why = (f"Why: on {home} the model leaned on {top['feature']}. On {new} that "
+                       f"signal {'lost' if top['change'] < 0 else 'gained'} "
+                       f"{abs(top['change']) * 100:.0f} points of its attention.")
+                if "TTL" in str(top["feature"]).upper():
+                    why += " TTL is a suspected artifact of the lab that recorded the data."
+                stops.append((a1 + 2, why))
+        post_ad = adapts[adapts["batch"] >= boundary]["batch"]
+        if len(post_ad):
+            r1 = int(post_ad.min())
+            stops.append((r1, f"Batch {r1}. First repair. But early {new} traffic has few "
+                          f"attacks, and labels arrive {label_delay * batch_size:,} flows late, "
+                          "so there is little to learn from yet."))
+        rec = crash = None
+        low = False
+        for j in range(boundary, n_b):
+            v = f1_s[j]
+            if np.isnan(v):
+                continue
+            if rec is None:
+                low = low or v < 0.5
+                if v >= 0.8 and low:
+                    rec = j
+            elif crash is None and v < 0.5:
+                crash = j
+            elif crash is not None and v >= 0.8:
+                stops.append((crash, f"Batch {crash}. A new kind of attack appears and "
+                              "detection drops again."))
+                stops.append((j, f"Batch {j}. Repaired again, {j - crash} batches later."))
+                break
+        if rec is not None:
+            stops.append((rec, f"Batch {rec}. Recovered: F1 {f(f1_s[rec])}. The model that never "
+                          f"repairs itself is still at {f(f1_static[rec])}."))
+        n_new = pooled_f1(cs[cs["batch"] >= boundary])
+        s_new = pooled_f1(static[static["batch"] >= boundary])
+        stops.append((n_b - 1, f"End of the run. F1 on {new}: {f(n_new)} with {strat.lower()} "
+                      f"repairs, {f(s_new)} without."))
+        stops.sort(key=lambda e: e[0])
+        out, last = [], -1
+        for b, c in stops:  # one stop per batch, in order
+            b = max(b, last + 1)
+            out.append((min(b, n_b - 1), c))
+            last = b
+        return out
+
+    stops = story_stops()
 
     def events_until(t):
         ev = [(boundary, "truth", f"The network actually changes to {new}")] if t >= boundary else []
@@ -236,6 +339,17 @@ with tab_replay:
                 fig.add_trace(go.Scatter(x=[ok[-1]], y=[f1_s[ok[-1]]], mode="markers",
                                          hoverinfo="skip", marker=dict(color=BLUE, size=8)),
                               row=2, col=1)
+        # stretches with no attacks to score, lightly shaded on channel 2
+        for a, b in gaps:
+            if a > t:
+                continue
+            fig.add_shape(type="rect", x0=a - 0.5, x1=min(b, t) + 0.5, y0=0, y1=1, xref="x2",
+                          yref="y2 domain", fillcolor="rgba(152,163,159,0.18)", line_width=0,
+                          layer="below")
+            if b - a >= 40 and t >= a + 30:
+                fig.add_annotation(x=(a + min(b, t)) / 2, y=0.55, xref="x2", yref="y2 domain",
+                                   showarrow=False, text="no attacks here,<br>nothing to score",
+                                   font=dict(size=12, color="#4E5E5A"))
         # event pens: short ticks in the margin of each channel
         for b in alarms[alarms["batch"] <= t]["batch"]:
             fig.add_shape(type="line", x0=b, x1=b, y0=0.86, y1=1, xref="x", yref="y domain",
@@ -267,9 +381,16 @@ with tab_replay:
 
     def live():
         t = ss.cursor
+        if ss.story and ss.stop_i > 0:
+            i = min(ss.stop_i, len(stops))
+            st.markdown(f"<div class='slip'><div class='k'>{i} of {len(stops)}</div>"
+                        f"<div class='c'>{stops[i - 1][1]}</div></div>", unsafe_allow_html=True)
+        elif ss.story:
+            st.markdown("<div class='slip'><div class='k'>Story</div><div class='c'>Watch the "
+                        f"model on its home network, {home}.</div></div>", unsafe_allow_html=True)
         st.markdown("<p class='cap'>Red pen: drift alarm. Amber pen: repair. Dotted pencil on "
-                    "channel 2: the same model if it never repairs itself.</p>",
-                    unsafe_allow_html=True)
+                    "channel 2: the same model if it never repairs itself. Shaded: no attacks "
+                    "to score.</p>", unsafe_allow_html=True)
         st.plotly_chart(recorder(t), width="stretch", config=NOCHROME)
 
         sofar = cs[cs["batch"] <= t]
@@ -328,10 +449,24 @@ with tab_replay:
             st.markdown(f"<div class='nb'>{body}</div>", unsafe_allow_html=True)
 
         if ss.playing:
-            if ss.cursor >= n_b - 1:
-                ss.playing = False
-                st.rerun()
-            ss.cursor = min(ss.cursor + speed, n_b - 1)
+            now = time.time()
+            if ss.story:
+                done = ss.stop_i >= len(stops)
+                if now >= ss.hold_until and not done:
+                    nxt = stops[ss.stop_i][0]
+                    step = 2 if nxt - ss.cursor <= 12 else max(speed, 8)
+                    ss.cursor = min(ss.cursor + step, nxt)
+                    if ss.cursor >= nxt:
+                        ss.stop_i += 1
+                        ss.hold_until = now + HOLD
+                elif done and now >= ss.hold_until:
+                    ss.playing = False
+                    st.rerun()
+            else:
+                if ss.cursor >= n_b - 1:
+                    ss.playing = False
+                    st.rerun()
+                ss.cursor = min(ss.cursor + speed, n_b - 1)
 
     st.fragment(run_every=0.35 if ss.playing else None)(live)()
 
@@ -411,5 +546,5 @@ with tab_fed:
                    "mia_auc_mean": "Membership-attack AUC (0.5 = no leak)"})
         t.columns = [c.replace("epsilon_spent_", "ε spent, ") for c in t.columns]
         t["Traffic stays private"] = t["Traffic stays private"].map({True: "yes", False: "no"})
-        t = t.round(3).astype(object).where(t.notna(), "–")
+        t = t.round(3).astype(object).where(t.notna(), "–").astype(str)
         st.dataframe(t, hide_index=True, width="stretch")

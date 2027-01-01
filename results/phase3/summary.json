@@ -1,0 +1,90 @@
+{
+  "batch_size": 2000,
+  "calibration_batches": 29,
+  "thresholds": {
+    "PSI": 0.12620164435274137,
+    "KS": 0.0848904205828838,
+    "Pred-PSI": 0.6297746461247931,
+    "SHAP-drift": 0.02005099473710472
+  },
+  "home_network": "UNSW-NB15",
+  "stable_batches_home": 400,
+  "detectors": [
+    {
+      "detector": "ADWIN",
+      "needs_labels": true,
+      "ms_per_batch": 62.55,
+      "false_alarms_home": 0,
+      "delay_flows_ToN-IoT": 286000,
+      "false_alarms_home_k3": 0,
+      "delay_flows_ToN-IoT_k3": 286000
+    },
+    {
+      "detector": "PageHinkley",
+      "needs_labels": true,
+      "ms_per_batch": 62.55,
+      "false_alarms_home": 0,
+      "delay_flows_ToN-IoT": 6000,
+      "false_alarms_home_k3": 0,
+      "delay_flows_ToN-IoT_k3": 6000
+    },
+    {
+      "detector": "PSI",
+      "needs_labels": false,
+      "ms_per_batch": 3.0,
+      "false_alarms_home": 22,
+      "delay_flows_ToN-IoT": 0,
+      "false_alarms_home_k3": 4,
+      "delay_flows_ToN-IoT_k3": 2000
+    },
+    {
+      "detector": "KS",
+      "needs_labels": false,
+      "ms_per_batch": 105.96,
+      "false_alarms_home": 25,
+      "delay_flows_ToN-IoT": 0,
+      "false_alarms_home_k3": 2,
+      "delay_flows_ToN-IoT_k3": 2000
+    },
+    {
+      "detector": "Pred-PSI",
+      "needs_labels": false,
+      "ms_per_batch": 64.31,
+      "false_alarms_home": 0,
+      "delay_flows_ToN-IoT": 2000,
+      "false_alarms_home_k3": 0,
+      "delay_flows_ToN-IoT_k3": 6000
+    },
+    {
+      "detector": "SHAP-drift",
+      "needs_labels": false,
+      "ms_per_batch": 24.86,
+      "false_alarms_home": 24,
+      "delay_flows_ToN-IoT": 0,
+      "false_alarms_home_k3": 7,
+      "delay_flows_ToN-IoT_k3": 2000
+    }
+  ],
+  "top_shap_shift": [
+    {
+      "feature": "MAX_TTL",
+      "change": -0.2320999950170517
+    },
+    {
+      "feature": "LONGEST_FLOW_PKT",
+      "change": 0.03709999844431877
+    },
+    {
+      "feature": "DNS_QUERY_TYPE",
+      "change": 0.026599999517202377
+    },
+    {
+      "feature": "IN_BYTES",
+      "change": 0.02419999986886978
+    },
+    {
+      "feature": "CLIENT_TCP_FLAGS",
+      "change": 0.021400000900030136
+    }
+  ]
+}

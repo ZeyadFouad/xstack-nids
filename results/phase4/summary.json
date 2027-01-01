@@ -1,0 +1,102 @@
+{
+  "batch_size": 2000,
+  "label_delay_batches": 5,
+  "window_batches": 20,
+  "drift_batch": 400,
+  "strategies": [
+    {
+      "strategy": "Static",
+      "f1_home_stream": 0.9974,
+      "f1_after_drift": 0.002,
+      "recall_after_drift": 0.001,
+      "fpr_after_drift": 0.0021,
+      "batches_to_f1_0.8": 0,
+      "adaptations": 0,
+      "adaptations_before_drift": 0,
+      "adapt_seconds_total": 0.0,
+      "alarms_label_free": 0,
+      "alarms_page_hinkley": 0,
+      "alarms_f1_guard": 0
+    },
+    {
+      "strategy": "Periodic",
+      "f1_home_stream": 0.9986,
+      "f1_after_drift": 0.7711,
+      "recall_after_drift": 0.7077,
+      "fpr_after_drift": 0.0816,
+      "batches_to_f1_0.8": 0,
+      "adaptations": 15,
+      "adaptations_before_drift": 5,
+      "adapt_seconds_total": 3197.0,
+      "alarms_label_free": 0,
+      "alarms_page_hinkley": 0,
+      "alarms_f1_guard": 0
+    },
+    {
+      "strategy": "Full",
+      "f1_home_stream": 0.9992,
+      "f1_after_drift": 0.8073,
+      "recall_after_drift": 0.7575,
+      "fpr_after_drift": 0.0761,
+      "batches_to_f1_0.8": 0,
+      "adaptations": 11,
+      "adaptations_before_drift": 2,
+      "adapt_seconds_total": 220.6,
+      "alarms_label_free": 5,
+      "alarms_page_hinkley": 2,
+      "alarms_f1_guard": 5
+    },
+    {
+      "strategy": "Sliding",
+      "f1_home_stream": 0.9962,
+      "f1_after_drift": 0.786,
+      "recall_after_drift": 0.736,
+      "fpr_after_drift": 0.0875,
+      "batches_to_f1_0.8": 0,
+      "adaptations": 10,
+      "adaptations_before_drift": 1,
+      "adapt_seconds_total": 99.1,
+      "alarms_label_free": 4,
+      "alarms_page_hinkley": 1,
+      "alarms_f1_guard": 6
+    },
+    {
+      "strategy": "Incremental",
+      "f1_home_stream": 0.9973,
+      "f1_after_drift": 0.802,
+      "recall_after_drift": 0.7481,
+      "fpr_after_drift": 0.075,
+      "batches_to_f1_0.8": 0,
+      "adaptations": 10,
+      "adaptations_before_drift": 1,
+      "adapt_seconds_total": 15.1,
+      "alarms_label_free": 5,
+      "alarms_page_hinkley": 0,
+      "alarms_f1_guard": 5
+    },
+    {
+      "strategy": "Reweight",
+      "f1_home_stream": 0.9966,
+      "f1_after_drift": 0.6955,
+      "recall_after_drift": 0.6942,
+      "fpr_after_drift": 0.193,
+      "batches_to_f1_0.8": 0,
+      "adaptations": 11,
+      "adaptations_before_drift": 1,
+      "adapt_seconds_total": 1.7,
+      "alarms_label_free": 4,
+      "alarms_page_hinkley": 2,
+      "alarms_f1_guard": 5
+    }
+  ],
+  "ttl_ablation": {
+    "dropped_features": [
+      "DNS_TTL_ANSWER",
+      "MAX_TTL",
+      "MIN_TTL"
+    ],
+    "f1_without_ttl_UNSW-NB15": 0.9963,
+    "f1_without_ttl_ToN-IoT": 0.1616,
+    "home_network": "UNSW-NB15"
+  }
+}

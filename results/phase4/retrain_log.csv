@@ -1,0 +1,102 @@
+strategy,batch,event,seconds,train_rows,before_drift,w_XGBoost,w_LightGBM,w_CatBoost,source
+Periodic,150,adapt,19.6,40000.0,True,0.552,0.727,0.407,
+Periodic,200,adapt,27.8,40000.0,True,0.605,0.431,-0.108,
+Periodic,250,adapt,40.5,40000.0,True,0.923,0.346,-0.378,
+Periodic,300,adapt,134.3,40000.0,True,-0.831,1.005,0.705,
+Periodic,350,adapt,666.6,40000.0,True,-1.029,1.316,0.46,
+Periodic,400,adapt,383.1,40000.0,False,-0.085,0.808,0.088,
+Periodic,450,adapt,231.5,40000.0,False,0.238,0.022,0.62,
+Periodic,500,adapt,216.4,40000.0,False,0.112,0.04,0.586,
+Periodic,550,adapt,355.0,40000.0,False,0.491,0.351,0.212,
+Periodic,600,adapt,604.7,40000.0,False,0.597,0.3,0.088,
+Periodic,650,adapt,302.3,40000.0,False,-0.169,0.451,0.681,
+Periodic,700,adapt,184.6,40000.0,False,-0.315,0.42,0.892,
+Periodic,750,adapt,11.1,40000.0,False,0.266,0.011,0.76,
+Periodic,800,adapt,8.3,40000.0,False,0.461,-0.135,0.651,
+Periodic,850,adapt,11.2,40000.0,False,0.386,0.169,0.397,
+Full,87,alarm,,,,,,,label-free vote
+Full,96,adapt,36.3,100000.0,True,0.94,0.365,-0.532,
+Full,161,alarm,,,,,,,label-free vote
+Full,170,adapt,12.7,100000.0,True,-0.019,0.729,0.11,
+Full,401,alarm,,,,,,,label-free vote
+Full,410,adapt,14.6,100000.0,False,0.564,0.333,0.138,
+Full,440,alarm,,,,,,,F1 guard
+Full,449,adapt,13.7,100000.0,False,0.321,0.27,0.399,
+Full,479,alarm,,,,,,,F1 guard
+Full,488,adapt,14.6,100000.0,False,0.289,0.164,0.557,
+Full,519,alarm,,,,,,,delayed labels (PH)
+Full,528,adapt,16.5,100000.0,False,0.66,0.092,0.245,
+Full,558,alarm,,,,,,,F1 guard
+Full,567,adapt,22.4,100000.0,False,0.506,-0.053,0.609,
+Full,597,alarm,,,,,,,F1 guard
+Full,606,adapt,15.4,100000.0,False,0.531,0.198,0.33,
+Full,764,alarm,,,,,,,label-free vote
+Full,773,adapt,16.1,100000.0,False,0.395,0.275,0.372,
+Full,812,alarm,,,,,,,delayed labels (PH)
+Full,821,adapt,33.7,100000.0,False,0.661,0.157,0.216,
+Full,859,alarm,,,,,,,label-free vote
+Full,868,adapt,24.6,100000.0,False,0.588,0.228,0.207,
+Full,898,alarm,,,,,,,F1 guard
+Sliding,87,alarm,,,,,,,label-free vote
+Sliding,144,adapt,6.5,40000.0,True,0.397,0.079,0.546,
+Sliding,402,alarm,,,,,,,label-free vote
+Sliding,411,adapt,16.8,40000.0,False,0.361,0.465,0.234,
+Sliding,441,alarm,,,,,,,F1 guard
+Sliding,450,adapt,12.1,40000.0,False,0.238,0.022,0.62,
+Sliding,480,alarm,,,,,,,F1 guard
+Sliding,489,adapt,9.4,40000.0,False,-0.056,0.038,0.768,
+Sliding,519,alarm,,,,,,,F1 guard
+Sliding,528,adapt,11.6,40000.0,False,0.678,0.215,0.133,
+Sliding,558,alarm,,,,,,,F1 guard
+Sliding,567,adapt,7.7,40000.0,False,0.279,-0.072,0.799,
+Sliding,597,alarm,,,,,,,F1 guard
+Sliding,606,adapt,10.2,40000.0,False,0.549,0.369,0.104,
+Sliding,759,alarm,,,,,,,label-free vote
+Sliding,768,adapt,6.0,40000.0,False,-0.144,0.141,1.021,
+Sliding,807,alarm,,,,,,,delayed labels (PH)
+Sliding,816,adapt,10.6,40000.0,False,0.557,0.029,0.555,
+Sliding,859,alarm,,,,,,,label-free vote
+Sliding,868,adapt,8.2,40000.0,False,0.554,0.164,0.287,
+Sliding,898,alarm,,,,,,,F1 guard
+Incremental,87,alarm,,,,,,,label-free vote
+Incremental,144,adapt,1.0,40000.0,True,0.924,-0.222,0.176,
+Incremental,401,alarm,,,,,,,label-free vote
+Incremental,410,adapt,1.4,40000.0,False,1.817,-0.001,-0.576,
+Incremental,440,alarm,,,,,,,F1 guard
+Incremental,449,adapt,1.1,40000.0,False,0.827,-0.051,0.175,
+Incremental,479,alarm,,,,,,,F1 guard
+Incremental,488,adapt,1.0,40000.0,False,0.162,-0.022,0.798,
+Incremental,518,alarm,,,,,,,F1 guard
+Incremental,527,adapt,2.2,40000.0,False,0.256,-0.007,0.84,
+Incremental,557,alarm,,,,,,,F1 guard
+Incremental,566,adapt,1.1,40000.0,False,0.075,-0.007,0.612,
+Incremental,596,alarm,,,,,,,F1 guard
+Incremental,605,adapt,1.4,40000.0,False,0.017,0.012,1.202,
+Incremental,753,alarm,,,,,,,label-free vote
+Incremental,762,adapt,1.2,40000.0,False,0.025,-0.016,1.069,
+Incremental,794,alarm,,,,,,,label-free vote
+Incremental,803,adapt,1.5,40000.0,False,-0.005,0.003,1.052,
+Incremental,869,alarm,,,,,,,label-free vote
+Incremental,878,adapt,3.2,40000.0,False,0.042,-0.003,1.039,
+Reweight,87,alarm,,,,,,,label-free vote
+Reweight,144,adapt,0.1,40000.0,True,0.974,-0.199,0.084,
+Reweight,401,alarm,,,,,,,label-free vote
+Reweight,410,adapt,0.1,40000.0,False,0.323,-0.334,0.635,
+Reweight,440,alarm,,,,,,,F1 guard
+Reweight,449,adapt,0.2,40000.0,False,-0.308,-0.18,0.684,
+Reweight,479,alarm,,,,,,,F1 guard
+Reweight,488,adapt,0.1,40000.0,False,-0.516,-0.032,0.58,
+Reweight,518,alarm,,,,,,,F1 guard
+Reweight,527,adapt,0.1,40000.0,False,0.12,-0.234,-0.117,
+Reweight,557,alarm,,,,,,,F1 guard
+Reweight,566,adapt,0.2,40000.0,False,-0.16,0.19,-0.362,
+Reweight,596,alarm,,,,,,,F1 guard
+Reweight,605,adapt,0.2,40000.0,False,-0.063,0.326,-0.266,
+Reweight,686,alarm,,,,,,,delayed labels (PH)
+Reweight,695,adapt,0.3,40000.0,False,-0.498,1.293,-1.002,
+Reweight,753,alarm,,,,,,,label-free vote
+Reweight,762,adapt,0.1,40000.0,False,-0.65,0.62,-0.008,
+Reweight,794,alarm,,,,,,,label-free vote
+Reweight,803,adapt,0.2,40000.0,False,0.301,0.135,0.014,
+Reweight,863,alarm,,,,,,,delayed labels (PH)
+Reweight,872,adapt,0.1,40000.0,False,-0.265,0.013,0.11,
