@@ -24,7 +24,6 @@ import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
-from plotly.subplots import make_subplots
 
 DATA = Path("data/processed")
 if not (DATA / "phase4" / "batch_counts.csv").exists():
@@ -48,7 +47,8 @@ _CSS = f"""
   .stMarkdown, .stMarkdown p, h1, h2, h3, h4, label {{ color: {INK}; }}
   [data-testid="stIconMaterial"], .material-symbols-rounded, .material-icons,
   span[translate="no"] {{ font-family: "Material Symbols Rounded" !important; }}
-  header[data-testid="stHeader"], [data-testid="stToolbar"], #MainMenu, footer {{
+  header[data-testid="stHeader"], [data-testid="stToolbar"], #MainMenu, footer,
+  [data-testid="stHeaderActionElements"] {{
     display: none !important; }}
   .block-container {{ padding-top: 2rem; max-width: 1380px; }}
   /* always light paper, even when a viewer's browser is in dark mode */
@@ -95,6 +95,9 @@ _CSS = f"""
   [data-testid="stSliderThumbValue"] {{ font-variant-numeric: tabular-nums; color: {INK} !important; }}
 
   .cap {{ font-size: .98rem; color: #4E5E5A; margin: .2rem 0 -.2rem 0; }}
+  /* no dimming while the replay redraws: Streamlit fades "stale" elements on every step */
+  [data-stale="true"], [data-stale="true"] * {{ opacity: 1 !important; transition: none !important;
+    filter: none !important; }}
 
   /* incident notebook: batch numbers sit behind a red margin rule */
   .nb {{ background: {SHEET}; border: 1px solid {GRID}; padding: .3rem .8rem .5rem 0;
@@ -351,72 +354,117 @@ with tab_replay:
         return sorted(ev, key=lambda e: e[0], reverse=True)
 
     def recorder(t):
-        x = np.arange(n_b)
-        cut = x <= t
-        fig = make_subplots(rows=2, cols=1, shared_xaxes=True, vertical_spacing=0.07)
-        # channel 1: drift
-        fig.add_trace(go.Scatter(x=x[cut], y=shap_ratio[cut], mode="lines",
-                                 line=dict(color=INK, width=1.4),
-                                 hovertemplate="drift %{y:.1f}× alarm level<extra></extra>"),
-                      row=1, col=1)
-        fig.add_hline(y=1, line=dict(color=RED, width=1, dash="dot"), row=1, col=1)
-        # channel 2: F1 (the never-repaired model in pencil, the chosen strategy in blue ink)
-        fig.add_trace(go.Scatter(x=x[cut], y=f1_static[cut], mode="lines",
-                                 line=dict(color=PENCIL, width=1.3, dash="dot"),
-                                 hovertemplate="never repaired %{y:.2f}<extra></extra>"),
-                      row=2, col=1)
-        fig.add_trace(go.Scatter(x=x[cut], y=f1_s[cut], mode="lines",
-                                 line=dict(color=BLUE, width=2.2),
-                                 hovertemplate=f"{strat} %{{y:.2f}}<extra></extra>"),
-                      row=2, col=1)
-        # pen tips at the current batch
-        if t > 0:
-            fig.add_trace(go.Scatter(x=[t], y=[shap_ratio[t]], mode="markers", hoverinfo="skip",
-                                     marker=dict(color=INK, size=7)), row=1, col=1)
-            ok = np.where(~np.isnan(f1_s[:t + 1]))[0]
-            if len(ok):
-                fig.add_trace(go.Scatter(x=[ok[-1]], y=[f1_s[ok[-1]]], mode="markers",
-                                         hoverinfo="skip", marker=dict(color=BLUE, size=8)),
-                              row=2, col=1)
-        # stretches with no attacks to score, lightly shaded on channel 2
+        """The two-channel strip as one inline SVG. Streamlit rebuilds a Plotly chart from
+        scratch on every update, which blinks during playback; an SVG swaps in one step."""
+        W, H, L, R, T, B, GAP = 1400, 470, 80, 24, 28, 46, 26
+        pw, ph = W - L - R, (H - T - B - GAP) / 2
+        y2o = T + ph + GAP
+        top = float(np.log10(max(shap_ratio.max(), 10)) + 0.25)
+        X = lambda b: L + b / max(n_b - 1, 1) * pw
+        Y1 = lambda v: T + (top - np.log10(max(v, 1e-2))) / (top + 2) * ph
+        Y2 = lambda v: y2o + (1.05 - v) / 1.08 * ph
+        esc = lambda x: str(x).replace("&", "&amp;").replace("<", "&lt;")
+        o = [f'<svg viewBox="0 0 {W} {H}" width="100%" role="img" '
+             f'aria-label="Drift and F1 over the stream, up to batch {t}" '
+             f'style="display:block;font-family:{FONT};background:{DESK}">']
+        # chart paper and printed grid
+        for y0 in (T, y2o):
+            o.append(f'<rect x="{L}" y="{y0}" width="{pw}" height="{ph}" fill="{SHEET}"/>')
+        for b in range(0, n_b, 10):
+            c = GRID if b % 50 == 0 else GRID_MINOR
+            for y0 in (T, y2o):
+                o.append(f'<line x1="{X(b):.1f}" x2="{X(b):.1f}" y1="{y0}" y2="{y0 + ph:.1f}" '
+                         f'stroke="{c}" stroke-width="1"/>')
+        for v in (0.01, 0.1, 1, 10, 100, 1000):
+            if np.log10(v) <= top:
+                y = Y1(v)
+                o.append(f'<line x1="{L}" x2="{L + pw}" y1="{y:.1f}" y2="{y:.1f}" stroke="{GRID}"/>')
+                o.append(f'<text x="{L - 8}" y="{y + 4:.1f}" text-anchor="end" font-size="13" '
+                         f'fill="{INK}">{v:g}</text>')
+        for k in range(0, 21):
+            v = k * 0.05
+            y = Y2(v)
+            major = k % 5 == 0
+            o.append(f'<line x1="{L}" x2="{L + pw}" y1="{y:.1f}" y2="{y:.1f}" '
+                     f'stroke="{GRID if major else GRID_MINOR}"/>')
+            if major:
+                o.append(f'<text x="{L - 8}" y="{y + 4:.1f}" text-anchor="end" font-size="13" '
+                         f'fill="{INK}">{v:g}</text>')
+        # no-attack stretches, shaded on channel 2
         for a, b in gaps:
             if a > t:
                 continue
-            fig.add_shape(type="rect", x0=a - 0.5, x1=min(b, t) + 0.5, y0=0, y1=1, xref="x2",
-                          yref="y2 domain", fillcolor="rgba(152,163,159,0.18)", line_width=0,
-                          layer="below")
+            x0, x1 = X(a - 0.5), X(min(b, t) + 0.5)
+            o.append(f'<rect x="{x0:.1f}" y="{y2o}" width="{x1 - x0:.1f}" height="{ph}" '
+                     f'fill="rgba(152,163,159,0.18)"/>')
             if b - a >= 40 and t >= a + 30:
-                fig.add_annotation(x=(a + min(b, t)) / 2, y=0.55, xref="x2", yref="y2 domain",
-                                   showarrow=False, text="no attacks here,<br>nothing to score",
-                                   font=dict(size=12, color="#4E5E5A"))
-        # event pens: short ticks in the margin of each channel
+                cx = (x0 + x1) / 2
+                o.append(f'<text x="{cx:.1f}" y="{y2o + ph * 0.42:.1f}" text-anchor="middle" '
+                         f'font-size="13" fill="#4E5E5A">no attacks here,</text>'
+                         f'<text x="{cx:.1f}" y="{y2o + ph * 0.42 + 17:.1f}" text-anchor="middle" '
+                         f'font-size="13" fill="#4E5E5A">nothing to score</text>')
+        # alarm level on channel 1
+        ya = Y1(1)
+        o.append(f'<line x1="{L}" x2="{L + pw}" y1="{ya:.1f}" y2="{ya:.1f}" stroke="{RED}" '
+                 f'stroke-width="1.2" stroke-dasharray="3 4"/>')
+        o.append(f'<text x="{L + pw - 6}" y="{ya - 6:.1f}" text-anchor="end" font-size="13" '
+                 f'fill="{RED}">alarm level</text>')
+
+        def path(xs, ys, color, width, dash=""):
+            pts, segs = [], []
+            for xv, yv in zip(xs, ys):
+                if yv is None:
+                    if len(pts) > 1:
+                        segs.append(pts)
+                    pts = []
+                else:
+                    pts.append(f"{xv:.1f},{yv:.1f}")
+            if len(pts) > 1:
+                segs.append(pts)
+            d = f' stroke-dasharray="{dash}"' if dash else ""
+            return "".join(f'<polyline points="{" ".join(sg)}" fill="none" stroke="{color}" '
+                           f'stroke-width="{width}" stroke-linejoin="round"{d}/>' for sg in segs)
+
+        bs = range(0, t + 1)
+        o.append(path([X(b) for b in bs], [Y1(shap_ratio[b]) for b in bs], INK, 1.5))
+        f2 = lambda arr: [None if np.isnan(arr[b]) else Y2(arr[b]) for b in bs]
+        o.append(path([X(b) for b in bs], f2(f1_static), PENCIL, 1.4, "2 4"))
+        o.append(path([X(b) for b in bs], f2(f1_s), BLUE, 2.4))
+        # event pens in the margins
         for b in alarms[alarms["batch"] <= t]["batch"]:
-            fig.add_shape(type="line", x0=b, x1=b, y0=0.86, y1=1, xref="x", yref="y domain",
-                          line=dict(color=RED, width=2.4))
+            o.append(f'<line x1="{X(b):.1f}" x2="{X(b):.1f}" y1="{T}" y2="{T + ph * 0.14:.1f}" '
+                     f'stroke="{RED}" stroke-width="2.6"/>')
         for b in adapts[adapts["batch"] <= t]["batch"]:
-            fig.add_shape(type="line", x0=b, x1=b, y0=0, y1=0.14, xref="x2", yref="y2 domain",
-                          line=dict(color=AMBER, width=2.4))
-        if t >= boundary:  # the real change, drawn across both channels
-            fig.add_shape(type="line", x0=boundary, x1=boundary, y0=0, y1=1, xref="x",
-                          yref="paper", line=dict(color=INK, width=1.2, dash="dash"))
-            fig.add_annotation(x=boundary, y=1.012, xref="x", yref="paper", yanchor="bottom",
-                               xanchor="left", showarrow=False, text=f" {new} begins",
-                               font=dict(size=13, color=INK))
-        graph_paper(fig, 470)
-        fig.update_layout(margin=dict(l=80, r=24, t=26, b=44))
-        top = np.log10(max(shap_ratio.max(), 10)) + 0.25
-        fig.update_yaxes(type="log", range=[-2, top], row=1, col=1,
-                         tickvals=[0.01, 0.1, 1, 10, 100, 1000],
-                         ticktext=["0.01", "0.1", "1", "10", "100", "1000"],
-                         minor=dict(showgrid=False), title_text="ch 1  drift")
-        fig.update_yaxes(range=[-0.03, 1.05], row=2, col=1, title_text="ch 2  F1",
-                         dtick=0.25, minor=dict(dtick=0.05))
-        fig.update_xaxes(range=[0, n_b - 1], dtick=50, minor=dict(dtick=10))
-        fig.update_xaxes(title_text=f"batch  ({batch_size:,} flows each)", row=2, col=1)
-        fig.add_annotation(x=n_b - 1, y=0, xref="x", yref="y", xanchor="right",
-                           yanchor="bottom", showarrow=False, text="alarm level ",
-                           font=dict(color=RED, size=12))
-        return fig
+            o.append(f'<line x1="{X(b):.1f}" x2="{X(b):.1f}" y1="{y2o + ph * 0.86:.1f}" '
+                     f'y2="{y2o + ph}" stroke="{AMBER}" stroke-width="2.6"/>')
+        if t >= boundary:  # the real change, across both channels
+            xb = X(boundary)
+            o.append(f'<line x1="{xb:.1f}" x2="{xb:.1f}" y1="{T}" y2="{y2o + ph}" stroke="{INK}" '
+                     f'stroke-width="1.3" stroke-dasharray="6 5"/>')
+            o.append(f'<text x="{xb + 4:.1f}" y="{T - 8}" font-size="14" fill="{INK}">'
+                     f'{esc(new)} begins</text>')
+        # pen tips
+        if t > 0:
+            o.append(f'<circle cx="{X(t):.1f}" cy="{Y1(shap_ratio[t]):.1f}" r="4" fill="{INK}"/>')
+            ok = np.where(~np.isnan(f1_s[:t + 1]))[0]
+            if len(ok):
+                j = int(ok[-1])
+                o.append(f'<circle cx="{X(j):.1f}" cy="{Y2(f1_s[j]):.1f}" r="4.5" fill="{BLUE}"/>')
+        # frames, axes and labels
+        for y0 in (T, y2o):
+            o.append(f'<rect x="{L}" y="{y0}" width="{pw}" height="{ph}" fill="none" '
+                     f'stroke="{INK}" stroke-width="1.2"/>')
+        for b in range(0, n_b, 50):
+            o.append(f'<text x="{X(b):.1f}" y="{y2o + ph + 18:.1f}" text-anchor="middle" '
+                     f'font-size="13" fill="{INK}">{b}</text>')
+        o.append(f'<text x="{L + pw / 2:.1f}" y="{H - 4}" text-anchor="middle" font-size="15" '
+                 f'fill="{INK}">batch  ({batch_size:,} flows each)</text>')
+        for y0, lab in ((T, "ch 1  drift"), (y2o, "ch 2  F1")):
+            cy = y0 + ph / 2
+            o.append(f'<text x="22" y="{cy:.1f}" transform="rotate(-90 22 {cy:.1f})" '
+                     f'text-anchor="middle" font-size="15" fill="#4E5E5A">{lab}</text>')
+        o.append("</svg>")
+        return "".join(o)
 
     def live():
         t = ss.cursor
@@ -430,7 +478,7 @@ with tab_replay:
         st.markdown("<p class='cap'>Red pen: drift alarm. Amber pen: repair. Dotted pencil on "
                     "channel 2: the same model if it never repairs itself. Shaded: no attacks "
                     "to score.</p>", unsafe_allow_html=True)
-        st.plotly_chart(recorder(t), width="stretch", config=NOCHROME, theme=None)
+        st.markdown(f"<div class='rec'>{recorder(t)}</div>", unsafe_allow_html=True)
 
         sofar = cs[cs["batch"] <= t]
         fmt = lambda v: "–" if np.isnan(v) else f"{v:.3f}"
