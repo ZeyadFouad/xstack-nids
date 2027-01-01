@@ -51,6 +51,24 @@ _CSS = f"""
   header[data-testid="stHeader"], [data-testid="stToolbar"], #MainMenu, footer {{
     display: none !important; }}
   .block-container {{ padding-top: 2rem; max-width: 1380px; }}
+  /* always light paper, even when a viewer's browser is in dark mode */
+  .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"] {{
+    background: {DESK} !important; color: {INK} !important; }}
+  .stApp p, .stApp label, .stApp span, .stApp div[data-testid="stMarkdownContainer"] {{
+    color: {INK}; }}
+  [data-testid="stSelectbox"] [role="group"] * {{ color: {INK} !important; }}
+  [data-baseweb="popover"] ul, [data-baseweb="popover"] li {{ background: {SHEET} !important;
+    color: {INK} !important; }}
+  .stButton button[kind="primary"] * {{ color: {SHEET} !important; }}
+  [data-baseweb="tab-highlight"] {{ background: {INK} !important; }}
+  /* result tables, typeset like a lab notebook table */
+  table.lab {{ border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums;
+               background: {SHEET}; border: 1px solid {GRID}; margin: .4rem 0 .8rem 0; }}
+  table.lab th {{ text-align: right; font-weight: 600; padding: .45rem .7rem;
+                  border-bottom: 1.5px solid {INK}; color: {INK}; }}
+  table.lab td {{ text-align: right; padding: .38rem .7rem; border-bottom: 1px solid {GRID_MINOR};
+                  color: {INK}; }}
+  table.lab th:first-child, table.lab td:first-child {{ text-align: left; }}
 
   /* instrument plate */
   .plate {{ display: flex; align-items: baseline; gap: 1.4rem; flex-wrap: wrap;
@@ -154,6 +172,19 @@ def hatched(colors, shapes="/"):  # pen-plotter hatching instead of flat fills
 
 
 NOCHROME = {"displayModeBar": False}
+
+
+def lab_table(df):
+    """Render a table as plain HTML so it follows the design in any browser theme."""
+    def cell(v):
+        if isinstance(v, (float, np.floating)):
+            return "–" if np.isnan(v) else f"{v:g}" if abs(v) >= 100 else f"{v:.3f}".rstrip("0").rstrip(".")
+        return "–" if v is None or v == "–" else str(v)
+    head = "".join(f"<th>{c}</th>" for c in df.columns)
+    body = "".join("<tr>" + "".join(f"<td>{cell(v)}</td>" for v in row) + "</tr>"
+                   for row in df.itertuples(index=False))
+    st.markdown(f"<table class='lab'><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>",
+                unsafe_allow_html=True)
 
 d = load()
 missing = [k for k, v in {"Phase 3": d["scores"], "Phase 4": d["counts"]}.items() if v is None]
@@ -399,7 +430,7 @@ with tab_replay:
         st.markdown("<p class='cap'>Red pen: drift alarm. Amber pen: repair. Dotted pencil on "
                     "channel 2: the same model if it never repairs itself. Shaded: no attacks "
                     "to score.</p>", unsafe_allow_html=True)
-        st.plotly_chart(recorder(t), width="stretch", config=NOCHROME)
+        st.plotly_chart(recorder(t), width="stretch", config=NOCHROME, theme=None)
 
         sofar = cs[cs["batch"] <= t]
         fmt = lambda v: "–" if np.isnan(v) else f"{v:.3f}"
@@ -437,7 +468,7 @@ with tab_replay:
                 h.update_layout(margin=dict(l=190, r=20, t=10, b=46))
                 h.update_xaxes(title_text="change in share of the model's attention")
                 h.update_yaxes(showgrid=False)
-                st.plotly_chart(h, width="stretch", config=NOCHROME)
+                st.plotly_chart(h, width="stretch", config=NOCHROME, theme=None)
                 top = d["shap"].iloc[0]
                 st.markdown(f"<p class='quiet'>On {home} the model leaned on "
                             f"<b>{top['feature']}</b>. On {new} that signal "
@@ -496,7 +527,7 @@ with tab_strat:
         f.update_layout(margin=dict(l=110, r=40, t=14, b=46))
         f.update_xaxes(range=[0, 1.18], title_text=f"F1 on {new}")
         f.update_yaxes(autorange="reversed", showgrid=False)
-        a.plotly_chart(f, width="stretch", config=NOCHROME)
+        a.plotly_chart(f, width="stretch", config=NOCHROME, theme=None)
         g = go.Figure(go.Scatter(
             x=sm["adapt_seconds_total"].clip(lower=0.1), y=sm["f1_after_drift"],
             mode="markers+text", text=sm["strategy"], textposition="top center",
@@ -504,7 +535,7 @@ with tab_strat:
         graph_paper(g, 380)
         g.update_xaxes(type="log", title_text="total time spent repairing (seconds, log scale)")
         g.update_yaxes(title_text=f"F1 on {new}")
-        b.plotly_chart(g, width="stretch", config=NOCHROME)
+        b.plotly_chart(g, width="stretch", config=NOCHROME, theme=None)
         show = sm.rename(columns={
             "strategy": "Strategy", "f1_home_stream": f"F1 {home}", "f1_after_drift": f"F1 {new}",
             "recall_after_drift": "Recall", "fpr_after_drift": "False-positive rate",
@@ -513,7 +544,7 @@ with tab_strat:
         keep = [c for c in ["Strategy", f"F1 {home}", f"F1 {new}", "Recall",
                             "False-positive rate", "Repairs", "Repairs before the change",
                             "Repair time (s)"] if c in show]
-        st.dataframe(show[keep].round(3), hide_index=True, width="stretch")
+        lab_table(show[keep].round(3))
         abl = (d["p4"] or {}).get("ttl_ablation")
         if abl:
             st.markdown(f"<p class='quiet'>Shortcut test. Without the TTL features the "
@@ -540,7 +571,7 @@ with tab_fed:
                         legend=dict(orientation="h", y=1.1, x=0, bgcolor="rgba(0,0,0,0)"))
         f.update_yaxes(range=[0, 1.05], title_text="F1")
         f.update_xaxes(showgrid=False)
-        st.plotly_chart(f, width="stretch", config=NOCHROME)
+        st.plotly_chart(f, width="stretch", config=NOCHROME, theme=None)
         cen = fr.loc[fr["setting"] == "Centralised", "f1_mean"]
         fav = fr.loc[fr["setting"] == "FedAvg", "f1_mean"]
         if len(cen) and len(fav):
@@ -554,5 +585,4 @@ with tab_fed:
                    "mia_auc_mean": "Membership-attack AUC (0.5 = no leak)"})
         t.columns = [c.replace("epsilon_spent_", "ε spent, ") for c in t.columns]
         t["Traffic stays private"] = t["Traffic stays private"].map({True: "yes", False: "no"})
-        t = t.round(3).astype(object).where(t.notna(), "–").astype(str)
-        st.dataframe(t, hide_index=True, width="stretch")
+        lab_table(t.round(3))
