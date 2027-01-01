@@ -4,7 +4,7 @@
 
 Trained on one network (UNSW-NB15), a stacking ensemble scores F1 **0.998**. Moved to a different network (ToN-IoT), the same model drops to **0.002**: it misses 99.9% of attacks. X-STACK detects the change within **2,000 flows** using label-free detectors, uses SHAP to show *why* the model failed, and adapts its way back to F1 **0.80**. A federated version lets both organisations train one detector together, reaching **99.5%** of a centralised model without a single flow leaving either organisation.
 
-**Live demo:** [xstack-nids.streamlit.app](https://xstack-nids-c3mzudzdz6rypyhlcgmte2.streamlit.app) (press *Tell the story*)  
+**Live demo:** [xstack-nids.streamlit.app](https://xstack-nids.streamlit.app) (press *Tell the story*)  
 **Research paper:** [X-STACK NIDS: proposal, literature review and methodology](https://zeyadfouad.dev/media/X-STACK_NIDS_Research.pdf)
 
 ![Dashboard: two-channel chart recorder of drift and F1](docs/dashboard.png)
