@@ -40,8 +40,11 @@ NICE = {"label-free vote": "Traffic changed. 2 of 3 label-free detectors agree",
 
 st.set_page_config(page_title="X-STACK NIDS", page_icon="〰", layout="wide")
 _CSS = f"""
+<meta name="color-scheme" content="only light">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
+  /* a light-only design: stop browsers' automatic dark mode from inverting the chart paper */
+  :root, html, body {{ color-scheme: only light !important; }}
   html, body, [class*="st-"], .stMarkdown, .stTabs, button, input, label, textarea {{
     font-family: {FONT} !important; }}
   .stMarkdown, .stMarkdown p, h1, h2, h3, h4, label {{ color: {INK}; }}
@@ -283,7 +286,9 @@ with tab_replay:
         post_al = alarms[alarms["batch"] >= boundary]["batch"]
         a1 = int(post_al.min()) if len(post_al) else None
         if a1 is not None:
-            lag = "in the same batch" if a1 == boundary else f"{a1 - boundary} batches later"
+            n_lag = a1 - boundary
+            lag = ("in the same batch" if n_lag == 0 else
+                   "1 batch later" if n_lag == 1 else f"{n_lag} batches later")
             stops.append((a1, f"Batch {a1}. Drift confirmed {lag}, by detectors that need no "
                           "attack labels."))
             if d["shap"] is not None and len(d["shap"]):
